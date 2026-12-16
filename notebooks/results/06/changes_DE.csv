@@ -1,0 +1,11 @@
+﻿index_50,mid_s,frame,D,E,E_segment,E_rank
+1350,13.74502722,ambiguous,predicted,updated,1,2
+1400,14.24485953,ambiguous,predicted,updated,1,1
+1450,14.74469276,ambiguous,predicted,updated,1,1
+11600,116.2448381,ambiguous,predicted,updated,3,1
+11750,117.7447935,ambiguous,predicted,updated,3,1
+12250,122.7447301,ambiguous,idle,updated,4,1
+12300,123.2447195,selected,tentative,updated,4,1
+12350,123.7447074,selected,tentative,updated,4,1
+12750,127.7448723,ambiguous,predicted,updated,5,1
+13200,132.2447049,ambiguous,predicted,updated,5,1

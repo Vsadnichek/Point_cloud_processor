@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Траектории · Livox Horizon</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--text:#eaf3f8;--muted:#9bb2c3;--line:#294052;--accent:#77e6ce;--orange:#ffab60}
+body{margin:0;background:#08121c;color:var(--text);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1360px,100%);margin:auto;padding:21px 3% 28px}
+header,.row,.readout,.switches,.strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{margin-bottom:18px}
+h1{font-size:clamp(22px,3vw,31px);letter-spacing:-.03em;margin:4px 0 0;font-weight:650}
+p{margin:0}small,.hint,footer{font-size:13px;color:var(--muted)}
+small{letter-spacing:.13em;color:var(--accent);font-weight:600}
+button,select{cursor:pointer;background:#172b3b;color:inherit;padding:8px 13px;border:1px solid #2b4355;border-radius:8px;font:inherit;white-space:nowrap;line-height:1.2}
+button:hover,select:hover{background:#294353}button:focus-visible,select:focus-visible{outline:2px solid white}
+button[aria-pressed=true]{background:#284358;box-shadow:inset 0 0 0 1px #7cb4cf}
+.switches{gap:6px}.switches button{font-size:14px;min-width:42px}
+i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) 286px;border:1px solid var(--line);border-radius:16px;background:#0d1e2b;overflow:hidden}
+.stage{display:flex;flex-direction:column;background:radial-gradient(ellipse at 42% 42%,#112b3d,#0b1925 80%);padding:16px 18px 12px;min-width:0}
+canvas{width:100%;display:block}
+#scene{height:clamp(310px,40vh,470px);cursor:grab;touch-action:none;flex-grow:1}#scene:active{cursor:grabbing}
+aside{background:#112333;border-left:1px solid var(--line);padding:19px}
+#clock{font-size:27px;font-weight:650;margin:10px 0 0;letter-spacing:-.035em}
+#state{color:var(--accent);font-weight:550;font-size:14px;margin:5px 0}
+#metrics{display:grid;grid-template-columns:1fr 1fr;gap:17px 12px;margin:19px 0;padding:16px 0;border-block:1px solid var(--line)}
+#metrics div{display:flex;flex-direction:column;gap:5px}
+b{font-weight:600}#metrics b{font-size:21px;letter-spacing:-.04em}
+#metrics em{font-size:13px;font-weight:400;font-style:normal;color:var(--muted)}
+#values{width:100%;border-spacing:0;font-size:14px}td,th{text-align:right;padding:3px 0}
+td:first-child,th:first-child{text-align:left}th{font-size:12px;color:var(--muted);font-weight:500}
+aside .hint{font-size:12px}
+#desc{margin-top:13px}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:4px;color:#c3d6e2;font-size:13px}
+input{accent-color:var(--accent);cursor:pointer}
+#play{background:var(--accent);color:#08241f;font-weight:650;min-width:100px;border-color:transparent}
+.panel{padding:14px 18px 12px;background:#0e1e2c;border:1px solid var(--line);border-radius:15px;margin-top:12px}
+#scrub{flex:1;min-width:105px}#chart{height:166px;cursor:crosshair;touch-action:none}
+#jumps button{font-size:13px;padding:7px 10px}
+#jumps{gap:6px}
+footer{line-height:1.6;margin:13px 3px 0}
+@media(max-width:890px){.deck{grid-template-columns:1fr}aside{border-left:none;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}#metrics{margin:0;padding:0 0 8px;grid-template-columns:repeat(4,1fr);grid-column:1/-1;grid-row:2;border:none}#desc{grid-column:1/-1;margin:0}#clock{margin:4px 0}.panel,.stage,aside{padding:12px}}
+@media(max-width:570px){main{padding:15px 9px}#scene{height:285px}.switches button,button,select{padding:7px 9px}.switches{gap:4px}aside{display:block}#metrics{margin:13px 0;grid-template-columns:1fr 1fr;gap:8px}#metrics b{font-size:19px}#clock{font-size:23px}#desc{margin-top:10px}#scrub{order:5;flex-basis:100%}#chart{height:192px}.hint{font-size:12px}#chartNote{display:none}}
+</style></head>
+<body><main>
+<header><div><small>LIVOX HORIZON &nbsp; / &nbsp; 28.05.2026</small><h1>Траектории наблюдаемых групп</h1></div>
+<nav id="segments" class="switches" aria-label="Участки сопровождения"></nav></header>
+<div class="deck">
+<div class="stage">
+<div class="row"><div id="views" class="switches" aria-label="Проекция"></div>
+<div class="switches"><button id="minus" aria-label="Отдалить">−</button><button id="plus" aria-label="Приблизить">+</button><button id="reset">Сброс вида</button></div></div>
+<canvas id="scene" aria-label="Траектория выбранного участка"></canvas>
+<div class="row"><span id="hint" class="hint">Вращайте мышью или пальцем</span><div class="strip">
+<label><input id="measured" type="checkbox" checked> × Центры групп</label>
+<label><input id="pred" type="checkbox" checked> <span style="color:var(--orange)">┄</span> Прогнозы</label>
+</div></div>
+</div>
+<aside>
+<div><small id="seg"></small><div id="clock"></div><div id="state"></div></div>
+<div id="metrics"></div>
+<table id="values"><thead><tr><th>Ось, м</th><th>Фильтр</th><th>Измерение</th></tr></thead><tbody></tbody></table>
+<p class="hint" id="desc"></p>
+</aside>
+</div>
+<div class="panel">
+<div class="strip"><button id="play">▶ Пуск</button><button id="prev" aria-label="Назад на один шаг">‹</button><button id="next" aria-label="Вперёд на один шаг">›</button>
+<input id="scrub" type="range" min="0" step="1" aria-label="Момент наблюдения">
+<span id="counter" class="hint"></span><select id="rate" aria-label="Темп воспроизведения"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></div>
+<canvas id="chart" aria-label="Высота и скорость по шагам сопровождения"></canvas>
+<div class="row"><span class="hint" id="chartNote">Выберите точку на графике. Паузы между участками пропущены.</span><div class="strip" id="jumps"><button id="toHeight">Макс. высота</button><button id="toSpeed">Макс. скорость</button></div></div>
+</div>
+<footer>Время отсчитывается от первого скана. На шкале один шаг соответствует примерно 0,5 с. Разные участки не соединены. Положение и скорость оценены фильтром Калмана, высота отсчитана от модели земли. Максимумы рассчитаны по обновлениям всех участков. Принадлежность групп одному аппарату не установлена.</footer>
+</main>
+<script>
+'use strict';
+const data=__DATA__;
+const $=id=>document.getElementById(id);
+const colors=['#68caff','#ffd65a','#4addb3','#fa91be','#b1a1ff','#eb916d'];
+const mint='#77e6ce', orange='#ffab60', white='#f4fbff', grey='#9bb2c3';
+const rows=data.rows, ids=[...new Set(rows.map(r=>r.segment))];
+const num=(n,k=2)=>n==null?'—':Number(n).toFixed(k).replace('.',',');
+const xyz=r=>[r.x,r.y,r.z], raw=r=>[r.mx,r.my,r.mz], isObs=r=>r.phase==='update';
+const color=r=>isObs(r)?colors[r.segment-1]:orange;
+let active=0,mode='3D',frames=[],pos=0,az=-.38,alt=.68,zoom=1,playing=false,timer,initial=false;
+function chooseButton(node,text,action){
+ const b=document.createElement('button');b.innerHTML=text;b.onclick=action;node.append(b);return b
+}
+const segments=[0,...ids].map(n=>chooseButton($('segments'),n?'<i style="background:'+colors[n-1]+'"></i>№ '+n:'Все',()=>select(n)));
+const views=['3D','XY','XZ','YZ'].map(name=>chooseButton($('views'),name,()=>{mode=name;zoom=1;draw()}));
+function select(n,target){
+ pause();initial=false;active=n;frames=rows.filter(r=>(!n||r.segment===n)&&($('pred').checked||isObs(r)));
+ $('scrub').max=frames.length-1;
+ pos=target?frames.findIndex(r=>r.index_50===target.index_50):0;
+ if(pos<0) pos=Math.max(0,frames.findLastIndex(r=>r.index_50<=target.index_50));
+ zoom=1;draw()
+}
+function ctxFor(canvas){
+ const {width:w,height:h}=canvas.getBoundingClientRect(), d=window.devicePixelRatio||1;
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ const g=canvas.getContext('2d');g.scale(d,d);g.lineCap='round';g.lineJoin='round';
+ return {g,w,h}
+}
+function line(g,a,b,c,l=1,dash=[]){
+ g.beginPath();g.strokeStyle=c;g.lineWidth=l;g.setLineDash(dash);g.moveTo(...a);g.lineTo(...b);g.stroke();g.setLineDash([])
+}
+function dot(g,p,r,c,stroke=false){
+ g.beginPath();g.arc(...p,r,0,Math.PI*2);g.strokeStyle=g.fillStyle=c;g.lineWidth=1.6;
+ stroke?g.stroke():g.fill()
+}
+function text(g,s,x,y,c=grey,align='center',bold=false){
+ g.font=(bold?'600 ':'')+'12px system-ui';g.fillStyle=c;g.textAlign=align;g.fillText(s,x,y)
+}
+function project(){
+ const {g,w,h}=ctxFor($('scene')),r=frames[pos],full=mode==='3D';
+ const axes=['X','Y','Z'];
+ const dims=full?[0,1,2]:mode.split('').map(c=>axes.indexOf(c));
+ const rawPoints=frames.flatMap(f=>isObs(f)?[xyz(f),raw(f)]:[xyz(f)]);
+ const bounds=axes.map((_,i)=>{
+   const a=rawPoints.map(p=>p[i]),low=Math.min(...a),high=Math.max(...a);
+   return [Math.floor(low-.25),Math.ceil(high+.25)]
+ });
+ const center=bounds.map(v=>(v[0]+v[1])/2);
+ function rot(p){
+   const q=p.map((v,i)=>v-center[i]);if(!full)return [q[dims[0]],-q[dims[1]]];
+   const u=q[0]*Math.cos(az)-q[1]*Math.sin(az),v=q[0]*Math.sin(az)+q[1]*Math.cos(az);
+   return [u,-v*Math.sin(alt)-q[2]*Math.cos(alt)]
+ }
+ const corners=bounds[0].flatMap(x=>bounds[1].flatMap(y=>bounds[2].map(z=>rot([x,y,z]))));
+ const extent=[0,1].map(i=>2*Math.max(...corners.map(p=>Math.abs(p[i]))));
+ const scale=Math.min((w-85)/extent[0],(h-66)/extent[1])*zoom;
+ const toScreen=p=>{const [u,v]=rot(p);return [w/2+u*scale,h/2+v*scale]};
+ const origin=bounds.map(b=>b[0]),gridColor='#264153';
+ const set=(p,i,v)=>p.map((x,j)=>i===j?v:x);
+ for(const i of dims){
+   const [lo,hi]=bounds[i],target=Math.max(1,(hi-lo)/(w<510?4:7));
+   const step=[1,2,5,10,20].find(x=>x>=target)||25;
+   const other=i===dims[0]?dims[1]:dims[0];
+   const end=toScreen(set(origin,i,hi)),start=toScreen(origin);
+   for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){
+     const p=set(origin,i,v),base=toScreen(p);
+     line(g,base,toScreen(set(p,other,bounds[other][1])),gridColor);
+     if((!full||i!==2)&&Math.hypot(base[0]-start[0],base[1]-start[1])>15&&Math.hypot(base[0]-end[0],base[1]-end[1])>18){
+       text(g,v,base[0]+(i===dims[0]?0:-10),base[1]+(i===dims[0]?16:4),grey,i===dims[0]?'center':'right')
+     }
+   }
+   line(g,start,end,'#547387',1.2);
+   const offset=full&&i===1?-26:i===dims[0]?18:0;
+   text(g,axes[i]+', м',end[0]+offset,end[1]+(i===dims[0]?4:-9),white,'center',true)
+ }
+ for(let i=1;i<frames.length;i++){
+    const a=frames[i-1],b=frames[i];
+    if(a.segment!==b.segment||b.index_50-a.index_50!==50)continue;
+    const obs=isObs(a)&&isObs(b);
+    g.globalAlpha=i<=pos ? .96 : .44;
+    line(g,toScreen(xyz(a)),toScreen(xyz(b)),obs?color(b):orange,obs?2.7:1.9,obs?[]:[5,5])
+ }
+ frames.forEach((f,i)=>{
+    const p=toScreen(xyz(f));g.globalAlpha=i<=pos?1:.56;
+    dot(g,p,2.7,color(f),!isObs(f));
+    if($('measured').checked&&isObs(f)){
+       const [x,y]=toScreen(raw(f));
+       for(const sign of [-1,1])line(g,[x-3,y-sign*3],[x+3,y+sign*3],'#deedf6aa')
+    }
+ });
+ g.globalAlpha=1;
+ const pt=toScreen(xyz(r));dot(g,pt,12,color(r),true);dot(g,pt,7,'#102232');dot(g,pt,5,white);
+ if(!full)text(g,mode+' · м',10,20,grey,'left');
+ $('hint').textContent=full?'Вращайте мышью или пальцем':'Одинаковый масштаб по обеим осям';
+}
+function charts(){
+ const {g,w,h}=ctxFor($('chart')), left=w<470?66:92,right=w-17;
+ const dx=(right-left)/Math.max(1,frames.length-1),x=i=>left+dx*i;
+ const bands=[['height_m','Высота','м',4],['speed_m_s','Скорость','м/с',5]];
+ for(let j=0;j<2;j++){
+    const [key,title,unit,max]=bands[j],top=11+j*(h-22)/2,base=top+(h-22)/2-12;
+    const y=f=>base-(base-top)*f[key]/max;
+    text(g,title,1,top+15,white,'left',true);text(g,unit,1,top+31,grey,'left');
+    for(const a of [base,top]){line(g,[left,a],[right,a],'#2a4254');text(g,a===base?'0':max,left-7,a+4,grey,'right')}
+    frames.forEach((r,i)=>{
+      const prev=frames[i-1],pt=[x(i),y(r)];
+      if(prev&&prev.segment===r.segment&&r.index_50-prev.index_50===50){
+        const measured=isObs(prev)&&isObs(r);
+        line(g,[x(i-1),y(prev)],pt,measured?color(r):orange,1.9,measured?[]:[4,3])
+      }
+      if(!prev||prev.segment!==r.segment){
+        if(i>0)line(g,[x(i)-dx/2,top],[x(i)-dx/2,base],'#546575',1,[2,4]);
+        if(j===1&&(!active&&dx*6>26))text(g,'№'+r.segment,x(i)+3,h-6,colors[r.segment-1],'left',true)
+      }
+      dot(g,pt,i===pos?4:dx>8?2:1.4,i===pos?white:color(r))
+    })
+ }
+ line(g,[x(pos),6],[x(pos),h-21],white,1,[3,3]);
+ if(active){text(g,num(frames[0].mid_s)+' с',left,h-6,grey,'left');text(g,num(frames.at(-1).mid_s)+' с',right,h-6,grey,'right')}
+ $('chart').onpointerdown=e=>go(Math.round((e.clientX-$('chart').getBoundingClientRect().left-left)/dx))
+}
+function draw(){
+ const r=frames[pos];if(!r)return;
+ segments.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+ views.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===mode)));
+ $('scrub').value=pos;$('counter').textContent=(pos+1)+' / '+frames.length;
+ $('seg').style.color=colors[r.segment-1];$('seg').textContent='УЧАСТОК № '+r.segment;
+ $('clock').textContent=num(r.mid_s,3)+' с';
+ $('state').textContent=isObs(r)?'Коррекция по измерению':r.phase==='gap'?'Прогноз при пропуске':'Прогноз после наблюдений';
+ $('state').style.color=isObs(r)?mint:orange;
+ $('metrics').innerHTML=[['Скорость',r.speed_m_s,'м/с'],['Высота',r.height_m,'м'],['Дальность',r.range_m,'м'],['По нормали',r.normal_speed_m_s,'м/с']].map(([k,v,u])=>'<div><span class="hint">'+k+'</span><b>'+num(v)+' <em>'+u+'</em></b></div>').join('');
+ $('values').tBodies[0].innerHTML=['x','y','z'].map(k=>'<tr><td>'+k.toUpperCase()+'</td><td>'+num(r[k])+'</td><td>'+num(r['m'+k])+'</td></tr>').join('');
+ $('desc').textContent=isObs(r)?'Цветная линия показывает положение после коррекции.'+($('measured').checked?' Крестики отмечают принятые центры.':''):'Нового измерения нет. С последнего обновления прошло '+num(r.age_s)+' с.';
+ project();charts()
+}
+function pause(){playing=false;clearTimeout(timer);$('play').textContent='▶ Пуск'}
+function go(i){pause();initial=false;pos=Math.min(frames.length-1,Math.max(0,i));draw()}
+function play(){
+ if(playing)return pause();
+ if(initial||pos===frames.length-1)pos=0;
+ initial=false;
+ playing=true;$('play').textContent='Ⅱ Пауза';draw();
+ function tick(){
+    if(pos===frames.length-1)return pause();
+    const diff=frames[pos+1].mid_s-frames[pos].mid_s;
+    timer=setTimeout(()=>{pos++;draw();tick()},Math.min(diff,.51)*1000/+($('rate').value))
+ }tick()
+}
+$('play').onclick=play;$('scrub').oninput=e=>go(+e.target.value);
+$('prev').onclick=()=>go(pos-1);$('next').onclick=()=>go(pos+1);
+$('pred').onchange=()=>select(active,frames[pos]);$('measured').onchange=draw;
+$('reset').onclick=()=>{az=-.38;alt=.68;zoom=1;draw()};
+$('plus').onclick=()=>{zoom=Math.min(zoom*1.25,4);draw()};
+$('minus').onclick=()=>{zoom=Math.max(zoom/1.25,.5);draw()};
+for(const [id,key] of [['toHeight','height_m'],['toSpeed','speed_m_s']]){
+ const peak=rows.filter(isObs).reduce((a,b)=>a[key]>b[key]?a:b);
+ $(id).onclick=()=>select(peak.segment,peak)
+}
+let drag=null;
+$('scene').onpointerdown=e=>{if(mode==='3D'){drag=[e.clientX,e.clientY,az,alt];$('scene').setPointerCapture(e.pointerId)}};
+$('scene').onpointermove=e=>{if(drag){az=drag[2]+(e.clientX-drag[0])*.009;alt=Math.max(.08,Math.min(1.48,drag[3]+(e.clientY-drag[1])*.009));project()}};
+$('scene').onlostpointercapture=()=>drag=null;
+window.addEventListener('resize',draw);
+select(0,rows.filter(isObs).at(-1));initial=true;
+</script></body></html>

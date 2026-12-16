@@ -1,0 +1,9 @@
+﻿subset,n,part,p50_ms,p95_ms,max_ms
+all,302,grid_ms,0.82715,0.944025,1.0614
+all,302,groups_ms,0.70545,3.437755,4.6746
+all,302,tracker_ms,0.0066,0.136195,0.1717
+all,302,total_ms,1.53405,4.54424,5.6626
+groups,113,grid_ms,0.8561,0.97032,1.0329
+groups,113,groups_ms,2.3615,3.87262,4.6746
+groups,113,tracker_ms,0.1228,0.15028,0.1717
+groups,113,total_ms,3.3221,4.95064,5.6626

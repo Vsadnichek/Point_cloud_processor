@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Livox Horizon · Просмотр записи</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f8;color:#142e48;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:26px 20px}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.03em;margin:4px 0}
+small{font-size:13px;font-weight:650;color:#106765;letter-spacing:.08em}p{margin:6px 0;color:#455e73}
+section{margin-top:20px;padding:20px;background:white;border-radius:14px;border:1px solid #d6e1ea}
+.row,.stats{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.stats{gap:16px 40px;margin-bottom:15px}
+.stats span{font-size:13px;color:#51647b}.stats b{display:block;font:600 23px/1.4 system-ui;font-variant-numeric:tabular-nums;color:#123052}
+.stats span:nth-child(3) b{color:#bc4815}button,select{background:#edf3f8;border:none;border-radius:7px;padding:9px 14px;font:inherit;color:inherit;cursor:pointer}
+button:hover,select:hover{background:#dae6ef}#play{background:#076c67;color:white;min-width:100px}
+input{display:block;width:100%;margin:12px 0;accent-color:#076c67;cursor:pointer}
+canvas{display:block;width:100%}.plots{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+h2{font-size:16px;margin:6px 0}footer{font-size:14px;color:#52687c;margin-top:14px}
+#time{color:#076c67}#presets{font-size:14px;margin-top:15px}
+@media(max-width:720px){.plots{grid-template-columns:1fr}section{padding:12px}main{padding:16px 10px}}
+</style>
+<main>
+<small>LIVOX HORIZON &nbsp; / &nbsp; 28.05.2026</small>
+<h1>Отражения над плоскостью земли</h1>
+<p>Оранжевые точки расположены выше 1,5 м. Цвет показывает высоту, принадлежность БПЛА не установлена.</p>
+<section>
+<div class="stats">
+<span>Время от начала<b id="time"></b></span><span>Воксели<b id="total"></b></span>
+<span>Выше 1,5 м<b id="high"></b></span><span>Максимум в радиусе 15 см<b id="peak"></b></span>
+</div>
+<div class="plots">
+<div><h2>Вид сверху · y, м</h2><canvas width="1000" height="760" id="xy"></canvas></div>
+<div><h2>Высота над плоскостью · h, м</h2><canvas width="1000" height="760" id="xh"></canvas></div>
+</div>
+<input id="step" type="range" min="0" value="20" aria-label="Окно наблюдения">
+<div class="row"><button id="play">Пуск</button>
+<button id="prev" aria-label="Предыдущее окно">−0,5 с</button><button id="next" aria-label="Следующее окно">+0,5 с</button>
+<select id="speed" aria-label="Скорость"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option></select>
+<select id="extent" aria-label="Область"><option value="near">Ближняя область</option><option value="full">Вся сцена</option></select>
+<span id="label"></span></div>
+<div class="row" id="presets">Перейти к моменту</div>
+</section>
+<footer>Каждое окно объединяет 50 последовательных сканов. Показаны все полные окна записи. Последние 25 сканов не образуют полного окна. Счётчики относятся ко всей сцене при любом масштабе. Радиус проверяется вокруг оранжевых точек с учётом всех вокселей вне полосы земли и самой проверяемой точки. Пунктир отмечает высоту 1,5 м.</footer>
+</main>
+<script>
+const frames = __FRAMES__;
+const el = id => document.getElementById(id);
+const slider=el('step');
+slider.max=frames.length-1;
+let timer, generation=0;
+function plot(id, img, pts, full) {
+  const top=id==='xy', g=el(id).getContext('2d');
+  const xmax=full?150:70, ymin=top?(full?-40:-30):(full?-12:-5), ymax=top?(full?110:40):(full?18:20);
+  const x=v=>86+v*876/xmax, y=v=>664-(v-ymin)*630/(ymax-ymin);
+  g.clearRect(0,0,1000,760);
+  g.font='26px system-ui'; g.fillStyle='#455e73'; g.strokeStyle='#d5e0eb';g.lineWidth=1.5;
+  g.textAlign='center';
+  for(let i=0;i<=xmax;i+=full?25:10){
+    g.beginPath(); g.moveTo(x(i),34);g.lineTo(x(i),664);g.stroke();g.fillText(i,x(i),704);
+  }
+  g.fillText('x, м',524,750);g.textAlign='right';
+  const dy=top?(full?25:10):5;
+  for(let i=Math.ceil(ymin/dy)*dy;i<=ymax;i+=dy){
+    g.beginPath();g.moveTo(86,y(i));g.lineTo(962,y(i));g.stroke();g.fillText(i,72,y(i)+9);
+  }
+  g.save();g.beginPath();g.rect(86,34,876,630);g.clip();
+  if(!top){
+    g.strokeStyle='#db8050';g.setLineDash([9,7]);g.beginPath();g.moveTo(86,y(1.5));g.lineTo(962,y(1.5));g.stroke();
+  }
+  g.drawImage(img,0,top?0:600,600,600,x(0),y(top?110:18),x(150)-x(0),y(top?-40:-12)-y(top?110:18));
+  g.fillStyle='#dc5016';
+  for(const p of pts){g.beginPath();g.arc(x(p[0]),y(p[top?1:2]),5,0,Math.PI*2);g.fill()}
+  g.restore();
+}
+function render(index){
+  const token=++generation;
+  slider.value=index;
+  const i=+slider.value, frame=frames[i], img=new Image();
+  img.onload=()=>{
+    if(token!==generation)return;
+    for(const id of ['xy','xh']) plot(id,img,frame.pts,el('extent').value==='full');
+    el('total').textContent=frame.total.toLocaleString('ru');
+    el('high').textContent=frame.pts.length;
+    el('peak').textContent=frame.peak+' / 30';
+    el('time').textContent=frame.t.toFixed(2).replace('.',',')+' с';
+    el('label').textContent='Окно '+(i+1)+' из '+frames.length;
+  };
+  img.src='data:image/png;base64,'+frame.png;
+}
+function stop(){clearInterval(timer);timer=null;el('play').textContent='Пуск'}
+function go(i){stop();render(i)}
+el('play').onclick=()=>{
+  if(timer)return stop();
+  if(+slider.value===frames.length-1)render(0);
+  el('play').textContent='Пауза';
+  timer=setInterval(()=>{if(+slider.value===frames.length-1)return stop();render(+slider.value+1)},500/+el('speed').value);
+};
+slider.oninput=()=>go(+slider.value);
+el('speed').onchange=()=>{if(timer){stop();el('play').click()}};
+el('extent').onchange=()=>render(+slider.value);
+el('prev').onclick=()=>go(+slider.value-1);
+el('next').onclick=()=>go(+slider.value+1);
+for(const s of [0,5,10,15,40,75,95,115,120,130,140]){
+  const button=document.createElement('button');button.textContent=s+' с';button.onclick=()=>go(2*s);
+  el('presets').append(button);
+}
+render(+slider.value);
+</script>
+</html>

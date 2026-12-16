@@ -1,4 +1,6 @@
 .venv/
+.venv-analysis/
+.ipynb_checkpoints/
 build/
 devel/
 *.pyc

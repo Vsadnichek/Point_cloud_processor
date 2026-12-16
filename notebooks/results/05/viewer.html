@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Траектории · Livox Horizon</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--text:#eaf3f8;--muted:#9bb2c3;--line:#294052;--accent:#77e6ce;--orange:#ffab60}
+body{margin:0;background:#08121c;color:var(--text);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1360px,100%);margin:auto;padding:21px 3% 28px}
+header,.row,.readout,.switches,.strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{margin-bottom:18px}
+h1{font-size:clamp(22px,3vw,31px);letter-spacing:-.03em;margin:4px 0 0;font-weight:650}
+p{margin:0}small,.hint,footer{font-size:13px;color:var(--muted)}
+small{letter-spacing:.13em;color:var(--accent);font-weight:600}
+button,select{cursor:pointer;background:#172b3b;color:inherit;padding:8px 13px;border:1px solid #2b4355;border-radius:8px;font:inherit;white-space:nowrap;line-height:1.2}
+button:hover,select:hover{background:#294353}button:focus-visible,select:focus-visible{outline:2px solid white}
+button[aria-pressed=true]{background:#284358;box-shadow:inset 0 0 0 1px #7cb4cf}
+.switches{gap:6px}.switches button{font-size:14px;min-width:42px}
+i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) 286px;border:1px solid var(--line);border-radius:16px;background:#0d1e2b;overflow:hidden}
+.stage{display:flex;flex-direction:column;background:radial-gradient(ellipse at 42% 42%,#112b3d,#0b1925 80%);padding:16px 18px 12px;min-width:0}
+canvas{width:100%;display:block}
+#scene{height:clamp(310px,40vh,470px);cursor:grab;touch-action:none;flex-grow:1}#scene:active{cursor:grabbing}
+aside{background:#112333;border-left:1px solid var(--line);padding:19px}
+#clock{font-size:27px;font-weight:650;margin:10px 0 0;letter-spacing:-.035em}
+#state{color:var(--accent);font-weight:550;font-size:14px;margin:5px 0}
+#metrics{display:grid;grid-template-columns:1fr 1fr;gap:17px 12px;margin:19px 0;padding:16px 0;border-block:1px solid var(--line)}
+#metrics div{display:flex;flex-direction:column;gap:5px}
+b{font-weight:600}#metrics b{font-size:21px;letter-spacing:-.04em}
+#metrics em{font-size:13px;font-weight:400;font-style:normal;color:var(--muted)}
+#values{width:100%;border-spacing:0;font-size:14px}td,th{text-align:right;padding:3px 0}
+td:first-child,th:first-child{text-align:left}th{font-size:12px;color:var(--muted);font-weight:500}
+aside .hint{font-size:12px}
+#desc{margin-top:13px}
+label{cursor:pointer;display:inline-flex;align-items:center;gap:4px;color:#c3d6e2;font-size:13px}
+input{accent-color:var(--accent);cursor:pointer}
+#play{background:var(--accent);color:#08241f;font-weight:650;min-width:100px;border-color:transparent}
+.panel{padding:14px 18px 12px;background:#0e1e2c;border:1px solid var(--line);border-radius:15px;margin-top:12px}
+#scrub{flex:1;min-width:105px}#chart{height:166px;cursor:crosshair;touch-action:none}
+#jumps button{font-size:13px;padding:7px 10px}
+#jumps{gap:6px}
+footer{line-height:1.6;margin:13px 3px 0}
+@media(max-width:890px){.deck{grid-template-columns:1fr}aside{border-left:none;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:9px 18px}#metrics{margin:0;padding:0 0 8px;grid-template-columns:repeat(4,1fr);grid-column:1/-1;grid-row:2;border:none}#desc{grid-column:1/-1;margin:0}#clock{margin:4px 0}.panel,.stage,aside{padding:12px}}
+@media(max-width:570px){main{padding:15px 9px}#scene{height:285px}.switches button,button,select{padding:7px 9px}.switches{gap:4px}aside{display:block}#metrics{margin:13px 0;grid-template-columns:1fr 1fr;gap:8px}#metrics b{font-size:19px}#clock{font-size:23px}#desc{margin-top:10px}#scrub{order:5;flex-basis:100%}#chart{height:192px}.hint{font-size:12px}#chartNote{display:none}}
+</style></head>
+<body><main>
+<header><div><small>LIVOX HORIZON &nbsp; / &nbsp; 28.05.2026</small><h1>Траектории наблюдаемых групп</h1></div>
+<nav id="segments" class="switches" aria-label="Участки сопровождения"></nav></header>
+<div class="deck">
+<div class="stage">
+<div class="row"><div id="views" class="switches" aria-label="Проекция"></div>
+<div class="switches"><button id="minus" aria-label="Отдалить">−</button><button id="plus" aria-label="Приблизить">+</button><button id="reset">Сброс вида</button></div></div>
+<canvas id="scene" aria-label="Траектория выбранного участка"></canvas>
+<div class="row"><span id="hint" class="hint">Вращайте мышью или пальцем</span><div class="strip">
+<label><input id="measured" type="checkbox" checked> × Центры групп</label>
+<label><input id="pred" type="checkbox" checked> <span style="color:var(--orange)">┄</span> Прогнозы</label>
+</div></div>
+</div>
+<aside>
+<div><small id="seg"></small><div id="clock"></div><div id="state"></div></div>
+<div id="metrics"></div>
+<table id="values"><thead><tr><th>Ось, м</th><th>Фильтр</th><th>Измерение</th></tr></thead><tbody></tbody></table>
+<p class="hint" id="desc"></p>
+</aside>
+</div>
+<div class="panel">
+<div class="strip"><button id="play">▶ Пуск</button><button id="prev" aria-label="Назад на один шаг">‹</button><button id="next" aria-label="Вперёд на один шаг">›</button>
+<input id="scrub" type="range" min="0" step="1" aria-label="Момент наблюдения">
+<span id="counter" class="hint"></span><select id="rate" aria-label="Темп воспроизведения"><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></div>
+<canvas id="chart" aria-label="Высота и скорость по шагам сопровождения"></canvas>
+<div class="row"><span class="hint" id="chartNote">Выберите точку на графике. Паузы между участками пропущены.</span><div class="strip" id="jumps"><button id="toHeight">Макс. высота</button><button id="toSpeed">Макс. скорость</button></div></div>
+</div>
+<footer>Время отсчитывается от первого скана. На шкале один шаг соответствует примерно 0,5 с. Разные участки не соединены. Положение и скорость оценены фильтром Калмана, высота отсчитана от модели земли. Максимумы рассчитаны по обновлениям всех участков. Принадлежность групп одному аппарату не установлена.</footer>
+</main>
+<script>
+'use strict';
+const data={"rows":[{"index_50":450,"segment":1,"mid_s":4.74467153,"phase":"update","x":4.136653399,"y":-0.334057415,"z":0.283892526,"mx":4.139468841,"my":-0.334760631,"mz":0.28148606,"height_m":1.874918877,"range_m":4.159818586,"speed_m_s":0.995329229,"normal_speed_m_s":0.225220913,"age_s":0.0},{"index_50":500,"segment":1,"mid_s":5.24486527,"phase":"update","x":4.588140182,"y":-0.167022945,"z":0.253231968,"mx":4.583991791,"my":-0.155980752,"mz":0.244955033,"height_m":1.907707115,"range_m":4.598157612,"speed_m_s":0.96404323,"normal_speed_m_s":0.072665321,"age_s":0.0},{"index_50":550,"segment":1,"mid_s":5.74486635,"phase":"update","x":4.95592346,"y":0.094992739,"z":0.227305176,"mx":4.947119066,"my":0.105292909,"mz":0.227423296,"height_m":1.939037329,"range_m":4.962042785,"speed_m_s":0.905758814,"normal_speed_m_s":0.063113608,"age_s":0.0},{"index_50":600,"segment":1,"mid_s":6.24505436,"phase":"update","x":5.329203838,"y":0.332796081,"z":0.212498308,"mx":5.329357837,"my":0.330754266,"mz":0.213652183,"height_m":1.981001276,"range_m":5.34381159,"speed_m_s":0.886229414,"normal_speed_m_s":0.082958395,"age_s":0.0},{"index_50":650,"segment":1,"mid_s":6.74503738,"phase":"update","x":5.748578662,"y":0.487797278,"z":0.250102351,"mx":5.753361991,"my":0.479163456,"mz":0.255566754,"height_m":2.076962816,"range_m":5.774656181,"speed_m_s":0.895738847,"normal_speed_m_s":0.186995055,"age_s":0.0},{"index_50":700,"segment":1,"mid_s":7.24502402,"phase":"update","x":6.180928945,"y":0.576380834,"z":0.282109977,"mx":6.182485288,"my":0.569130393,"mz":0.281779412,"height_m":2.166046544,"range_m":6.214151875,"speed_m_s":0.884989919,"normal_speed_m_s":0.178571786,"age_s":0.0},{"index_50":750,"segment":1,"mid_s":7.74500824,"phase":"update","x":6.686520418,"y":0.623179771,"z":0.310946383,"mx":6.694155345,"my":0.618536007,"mz":0.31060391,"height_m":2.259193805,"range_m":6.722692614,"speed_m_s":1.010919693,"normal_speed_m_s":0.185950373,"age_s":0.0},{"index_50":800,"segment":1,"mid_s":8.24497956,"phase":"update","x":7.322027773,"y":0.676134495,"z":0.264519083,"mx":7.335793066,"my":0.67656009,"mz":0.256730158,"height_m":2.294058589,"range_m":7.357935778,"speed_m_s":1.26635337,"normal_speed_m_s":0.074998233,"age_s":0.0},{"index_50":850,"segment":1,"mid_s":8.74496719,"phase":"update","x":8.147261508,"y":0.795575281,"z":0.12838614,"mx":8.167477283,"my":0.80246086,"mz":0.11876894,"height_m":2.2663815,"range_m":8.187019794,"speed_m_s":1.670267752,"normal_speed_m_s":-0.049452154,"age_s":0.0},{"index_50":900,"segment":1,"mid_s":9.24496278,"phase":"update","x":9.076002464,"y":1.037695754,"z":0.048333901,"mx":9.087606211,"my":1.050676995,"mz":0.053690265,"height_m":2.31251255,"range_m":9.135259677,"speed_m_s":1.913990666,"normal_speed_m_s":0.085846005,"age_s":0.0},{"index_50":950,"segment":1,"mid_s":9.74496625,"phase":"update","x":10.17597933,"y":1.433829927,"z":-0.022731491,"mx":10.19418689,"my":1.450322427,"mz":-0.021560748,"height_m":2.395520894,"range_m":10.276523746,"speed_m_s":2.322759998,"normal_speed_m_s":0.162385973,"age_s":0.0},{"index_50":1000,"segment":1,"mid_s":10.24497138,"phase":"update","x":11.32494377,"y":1.858324663,"z":-0.088693398,"mx":11.33082666,"my":1.861999997,"mz":-0.088113333,"height_m":2.490896313,"range_m":11.476741195,"speed_m_s":2.447352845,"normal_speed_m_s":0.189464836,"age_s":0.0},{"index_50":1050,"segment":1,"mid_s":10.74497781,"phase":"update","x":12.57224332,"y":2.310191904,"z":-0.141761885,"mx":12.58266436,"my":2.313184924,"mz":-0.14040411,"height_m":2.612417269,"range_m":12.783520061,"speed_m_s":2.645914303,"normal_speed_m_s":0.240613448,"age_s":0.0},{"index_50":1100,"segment":1,"mid_s":11.24498046,"phase":"update","x":13.90805333,"y":2.80875225,"z":-0.271341234,"mx":13.91766664,"my":2.813710144,"mz":-0.27918116,"height_m":2.671092011,"range_m":14.191429199,"speed_m_s":2.853374751,"normal_speed_m_s":0.122929533,"age_s":0.0},{"index_50":1150,"segment":1,"mid_s":11.74498269,"phase":"update","x":15.23729729,"y":3.283556134,"z":-0.410558787,"mx":15.23705456,"my":3.281327284,"mz":-0.411909091,"height_m":2.718351033,"range_m":15.592483064,"speed_m_s":2.837420734,"normal_speed_m_s":0.095803956,"age_s":0.0},{"index_50":1200,"segment":1,"mid_s":12.24497165,"phase":"update","x":16.63430454,"y":3.713875632,"z":-0.484271739,"mx":16.64129554,"my":3.709181834,"mz":-0.477568177,"height_m":2.836958893,"range_m":17.050732502,"speed_m_s":2.923008078,"normal_speed_m_s":0.230816844,"age_s":0.0},{"index_50":1250,"segment":1,"mid_s":12.74498243,"phase":"update","x":18.24390263,"y":4.059788157,"z":-0.591184905,"mx":18.26616669,"my":4.050857147,"mz":-0.594309524,"height_m":2.945202699,"range_m":18.699501668,"speed_m_s":3.282002999,"normal_speed_m_s":0.21713181,"age_s":0.0},{"index_50":1300,"segment":1,"mid_s":13.24501196,"phase":"update","x":19.41253299,"y":4.283586669,"z":-0.645309908,"mx":19.36800003,"my":4.270571504,"mz":-0.640000003,"height_m":3.045878742,"range_m":19.889996901,"speed_m_s":2.422705587,"normal_speed_m_s":0.202054794,"age_s":0.0},{"index_50":1350,"segment":1,"mid_s":13.74502722,"phase":"update","x":21.34356309,"y":4.452958719,"z":-0.844282304,"mx":21.42028129,"my":4.44675,"mz":-0.858999992,"height_m":3.094792458,"range_m":21.819471564,"speed_m_s":3.829672163,"normal_speed_m_s":0.102542198,"age_s":0.0},{"index_50":1400,"segment":1,"mid_s":14.24485953,"phase":"update","x":23.4167623,"y":4.674122624,"z":-1.11972391,"mx":23.43500042,"my":4.679199982,"mz":-1.128299999,"height_m":3.087758899,"range_m":23.904935904,"speed_m_s":4.190306548,"normal_speed_m_s":-0.008775998,"age_s":0.0},{"index_50":1450,"segment":1,"mid_s":14.74469276,"phase":"update","x":25.60668221,"y":4.987912029,"z":-1.616068734,"mx":25.61957169,"my":4.997714247,"mz":-1.639285718,"height_m":2.880251756,"range_m":26.137963164,"speed_m_s":4.519506843,"normal_speed_m_s":-0.396695457,"age_s":0.0},{"index_50":1500,"segment":1,"mid_s":15.24469378,"phase":"update","x":26.51410388,"y":5.0758862,"z":-1.860782804,"mx":26.38216686,"my":5.052999973,"mz":-1.835833331,"height_m":2.753701888,"range_m":27.059653322,"speed_m_s":2.006698319,"normal_speed_m_s":-0.259601448,"age_s":0.0},{"index_50":1550,"segment":1,"mid_s":15.74470112,"phase":"update","x":27.46351442,"y":5.224861815,"z":-2.02449511,"mx":27.4618752,"my":5.23012501,"mz":-2.015000001,"height_m":2.715337372,"range_m":28.029312973,"speed_m_s":1.951830837,"normal_speed_m_s":-0.085006591,"age_s":0.0},{"index_50":1600,"segment":1,"mid_s":16.2446958,"phase":"update","x":28.58371904,"y":5.368459609,"z":-2.230491177,"mx":28.60128593,"my":5.368142877,"mz":-2.234428576,"height_m":2.655928269,"range_m":29.168895139,"speed_m_s":2.280417264,"normal_speed_m_s":-0.117288414,"age_s":0.0},{"index_50":1650,"segment":1,"mid_s":16.74468802,"phase":"update","x":29.76296375,"y":5.463073105,"z":-2.466053811,"mx":29.76985713,"my":5.457999979,"mz":-2.469285692,"height_m":2.572342399,"range_m":30.360510541,"speed_m_s":2.40644584,"normal_speed_m_s":-0.164915359,"age_s":0.0},{"index_50":1700,"segment":1,"mid_s":17.24469142,"phase":"gap","x":30.93921224,"y":5.559913174,"z":-2.7002046,"mx":null,"my":null,"mz":null,"height_m":2.489884161,"range_m":31.550571998,"speed_m_s":2.40644584,"normal_speed_m_s":-0.164915359,"age_s":0.5000034},{"index_50":1750,"segment":1,"mid_s":17.74467344,"phase":"update","x":32.82771734,"y":5.710750455,"z":-3.033505566,"mx":32.84419937,"my":5.711999989,"mz":-3.035800028,"height_m":2.399556562,"range_m":33.458539307,"speed_m_s":3.260575854,"normal_speed_m_s":-0.174251042,"age_s":0.0},{"index_50":1800,"segment":1,"mid_s":18.24504652,"phase":"tail","x":34.42747823,"y":5.83970348,"z":-3.326665538,"mx":null,"my":null,"mz":null,"height_m":2.312366032,"range_m":35.077344506,"speed_m_s":3.260575854,"normal_speed_m_s":-0.174251042,"age_s":0.50037308},{"index_50":1850,"segment":1,"mid_s":18.7450282,"phase":"tail","x":36.02598776,"y":5.968555635,"z":-3.619596195,"mx":null,"my":null,"mz":null,"height_m":2.225243703,"range_m":36.696006964,"speed_m_s":3.260575854,"normal_speed_m_s":-0.174251042,"age_s":1.00035476},{"index_50":1900,"segment":1,"mid_s":19.24502254,"phase":"tail","x":37.62453777,"y":6.097411053,"z":-3.91253427,"mx":null,"my":null,"mz":null,"height_m":2.138119168,"range_m":38.315691151,"speed_m_s":3.260575854,"normal_speed_m_s":-0.174251042,"age_s":1.5003491},{"index_50":1950,"segment":1,"mid_s":19.7450446,"phase":"tail","x":39.2231764,"y":6.226273615,"z":-4.205488585,"mx":null,"my":null,"mz":null,"height_m":2.050989803,"range_m":39.936326625,"speed_m_s":3.260575854,"normal_speed_m_s":-0.174251042,"age_s":2.00037116},{"index_50":10250,"segment":2,"mid_s":102.7449861,"phase":"update","x":28.3357508,"y":0.83050118,"z":-2.561697493,"mx":28.30533324,"my":0.819333341,"mz":-2.574333323,"height_m":2.096498055,"range_m":28.463429162,"speed_m_s":3.07663896,"normal_speed_m_s":-0.319543813,"age_s":0.0},{"index_50":10300,"segment":2,"mid_s":103.2449853,"phase":"update","x":27.06869015,"y":0.712256382,"z":-2.508590977,"mx":27.09457125,"my":0.725428581,"mz":-2.507142884,"height_m":1.987308192,"range_m":27.194012655,"speed_m_s":2.570704571,"normal_speed_m_s":-0.222903643,"age_s":0.0},{"index_50":10350,"segment":2,"mid_s":103.7449676,"phase":"update","x":25.77387684,"y":0.539885551,"z":-2.507477267,"mx":25.77216646,"my":0.534888892,"mz":-2.512777766,"height_m":1.820754292,"range_m":25.90119005,"speed_m_s":2.610508559,"normal_speed_m_s":-0.32812337,"age_s":0.0},{"index_50":10400,"segment":2,"mid_s":104.2449547,"phase":"update","x":24.84158169,"y":0.493040578,"z":-2.561307412,"mx":24.8789445,"my":0.505777771,"mz":-2.567222211,"height_m":1.650085113,"range_m":24.978141755,"speed_m_s":1.903070583,"normal_speed_m_s":-0.340748173,"age_s":0.0},{"index_50":10450,"segment":2,"mid_s":104.7449471,"phase":"tail","x":23.89288913,"y":0.440608504,"z":-2.612543863,"mx":null,"my":null,"mz":null,"height_m":1.479713618,"range_m":24.039335937,"speed_m_s":1.903070583,"normal_speed_m_s":-0.340748173,"age_s":0.4999924},{"index_50":10500,"segment":2,"mid_s":105.2449296,"phase":"tail","x":22.94421534,"y":0.388177468,"z":-2.6637793,"mx":null,"my":null,"mz":null,"height_m":1.309345494,"range_m":23.101589111,"speed_m_s":1.903070583,"normal_speed_m_s":-0.340748173,"age_s":0.9999749},{"index_50":10550,"segment":2,"mid_s":105.744928,"phase":"tail","x":21.99551139,"y":0.335744765,"z":-2.715016367,"mx":null,"my":null,"mz":null,"height_m":1.138971952,"range_m":22.164984993,"speed_m_s":1.903070583,"normal_speed_m_s":-0.340748173,"age_s":1.4999733},{"index_50":10600,"segment":2,"mid_s":106.2449195,"phase":"tail","x":21.04682053,"y":0.283312785,"z":-2.766252726,"mx":null,"my":null,"mz":null,"height_m":0.968600762,"range_m":21.229721494,"speed_m_s":1.903070583,"normal_speed_m_s":-0.340748173,"age_s":1.9999648},{"index_50":10750,"segment":3,"mid_s":107.7448495,"phase":"update","x":24.8517204,"y":2.074727883,"z":-2.572371238,"mx":24.87042126,"my":2.061052617,"mz":-2.576631546,"height_m":1.710232598,"range_m":25.070492544,"speed_m_s":1.218686839,"normal_speed_m_s":0.009762688,"age_s":0.0},{"index_50":10800,"segment":3,"mid_s":108.2448376,"phase":"update","x":25.51599098,"y":1.913926748,"z":-2.519196981,"mx":25.52255556,"my":1.889916642,"mz":-2.506166677,"height_m":1.837950954,"range_m":25.711383952,"speed_m_s":1.359968399,"normal_speed_m_s":0.244454582,"age_s":0.0},{"index_50":10850,"segment":3,"mid_s":108.7448305,"phase":"update","x":26.24321107,"y":1.609808096,"z":-2.539349635,"mx":26.25000011,"my":1.593944457,"mz":-2.546333339,"height_m":1.894427375,"range_m":26.414880389,"speed_m_s":1.566051459,"normal_speed_m_s":0.118914407,"age_s":0.0},{"index_50":10900,"segment":3,"mid_s":109.2448271,"phase":"update","x":26.99876623,"y":1.235449306,"z":-2.723939638,"mx":27.00199981,"my":1.227476194,"mz":-2.741238077,"height_m":1.788289005,"range_m":27.163938597,"speed_m_s":1.71767524,"normal_speed_m_s":-0.19727901,"age_s":0.0},{"index_50":10950,"segment":3,"mid_s":109.744811,"phase":"update","x":27.52770064,"y":0.95086783,"z":-2.751037133,"mx":27.50444412,"my":0.959777772,"mz":-2.735555543,"height_m":1.814234666,"range_m":27.681160696,"speed_m_s":1.224846503,"normal_speed_m_s":0.040608254,"age_s":0.0},{"index_50":11000,"segment":3,"mid_s":110.244802,"phase":"update","x":28.40036759,"y":0.578533756,"z":-2.82968935,"mx":28.43481272,"my":0.569874996,"mz":-2.834312513,"height_m":1.827682464,"range_m":28.546851357,"speed_m_s":1.873112675,"normal_speed_m_s":0.027517027,"age_s":0.0},{"index_50":11050,"segment":3,"mid_s":110.7448111,"phase":"update","x":29.09859122,"y":0.470315816,"z":-2.996609012,"mx":29.08213323,"my":0.497199996,"mz":-3.005933317,"height_m":1.74373045,"range_m":29.256262125,"speed_m_s":1.467703675,"normal_speed_m_s":-0.159054564,"age_s":0.0},{"index_50":11100,"segment":3,"mid_s":111.2448027,"phase":"update","x":29.67567055,"y":0.397917388,"z":-3.006464787,"mx":29.66241678,"my":0.402833335,"mz":-2.990666668,"height_m":1.802091601,"range_m":29.830229489,"speed_m_s":1.175777343,"normal_speed_m_s":0.104236206,"age_s":0.0},{"index_50":11150,"segment":3,"mid_s":111.744793,"phase":"update","x":30.28171562,"y":0.480260631,"z":-3.154967919,"mx":30.28410707,"my":0.496464292,"mz":-3.168571455,"height_m":1.733420117,"range_m":30.449413356,"speed_m_s":1.252220228,"normal_speed_m_s":-0.126405699,"age_s":0.0},{"index_50":11200,"segment":3,"mid_s":112.2447891,"phase":"update","x":30.79939354,"y":0.701542622,"z":-3.164940662,"mx":30.79037511,"my":0.716624998,"mz":-3.151249975,"height_m":1.797294774,"range_m":30.969527828,"speed_m_s":1.128615059,"normal_speed_m_s":0.116242161,"age_s":0.0},{"index_50":11250,"segment":3,"mid_s":112.744793,"phase":"update","x":31.28425925,"y":0.989298768,"z":-3.124586437,"mx":31.28046153,"my":0.996846153,"mz":-3.118769224,"height_m":1.909941379,"range_m":31.455470578,"speed_m_s":1.129684075,"normal_speed_m_s":0.220354436,"age_s":0.0},{"index_50":11300,"segment":3,"mid_s":113.2448068,"phase":"update","x":31.64148968,"y":1.306236341,"z":-2.984432826,"mx":31.62813629,"my":1.309590909,"mz":-2.973863602,"height_m":2.107036582,"range_m":31.808756056,"speed_m_s":0.999402529,"normal_speed_m_s":0.386311361,"age_s":0.0},{"index_50":11350,"segment":3,"mid_s":113.7448179,"phase":"update","x":31.79572138,"y":1.583206134,"z":-2.968915289,"mx":31.77415393,"my":1.579230776,"mz":-2.981307672,"height_m":2.153717185,"range_m":31.973252849,"speed_m_s":0.647789493,"normal_speed_m_s":0.106620122,"age_s":0.0},{"index_50":11400,"segment":3,"mid_s":114.2448333,"phase":"update","x":31.95332096,"y":2.001996476,"z":-3.139247115,"mx":31.95269233,"my":2.01646151,"mz":-3.158999993,"height_m":2.02283681,"range_m":32.16951325,"speed_m_s":0.940562368,"normal_speed_m_s":-0.245078918,"age_s":0.0},{"index_50":11450,"segment":3,"mid_s":114.7448353,"phase":"update","x":31.89609762,"y":2.319984815,"z":-3.329857383,"mx":31.87388457,"my":2.310230778,"mz":-3.332846137,"height_m":1.840848035,"range_m":32.153247474,"speed_m_s":0.753505428,"normal_speed_m_s":-0.358593128,"age_s":0.0},{"index_50":11500,"segment":3,"mid_s":115.2448279,"phase":"update","x":31.67333296,"y":2.660150633,"z":-3.455183451,"mx":31.65523089,"my":2.662000014,"mz":-3.448576918,"height_m":1.704096584,"range_m":31.972092751,"speed_m_s":0.843229491,"normal_speed_m_s":-0.27735985,"age_s":0.0},{"index_50":11550,"segment":3,"mid_s":115.7448354,"phase":"update","x":31.20244276,"y":2.871145559,"z":-3.27974778,"mx":31.17600007,"my":2.857888897,"mz":-3.24838886,"height_m":1.829129919,"range_m":31.505438523,"speed_m_s":1.06601076,"normal_speed_m_s":0.226186256,"age_s":0.0},{"index_50":11600,"segment":3,"mid_s":116.2448381,"phase":"update","x":30.51526678,"y":3.011314196,"z":-2.949899498,"mx":30.49173317,"my":3.00339996,"mz":-2.932533328,"height_m":2.077377693,"range_m":30.805055216,"speed_m_s":1.526563448,"normal_speed_m_s":0.484255051,"age_s":0.0},{"index_50":11650,"segment":3,"mid_s":116.7448174,"phase":"update","x":29.43361055,"y":2.922234404,"z":-2.47424662,"mx":29.39179974,"my":2.89819994,"mz":-2.458400035,"height_m":2.411283341,"range_m":29.681623612,"speed_m_s":2.3294751,"normal_speed_m_s":0.659523842,"age_s":0.0},{"index_50":11700,"segment":3,"mid_s":117.2447945,"phase":"update","x":28.71777825,"y":2.796033669,"z":-2.21538327,"mx":28.75366667,"my":2.791111138,"mz":-2.237055553,"height_m":2.573852883,"range_m":28.938495381,"speed_m_s":1.578179025,"normal_speed_m_s":0.340299542,"age_s":0.0},{"index_50":11750,"segment":3,"mid_s":117.7447935,"phase":"update","x":27.8117296,"y":2.581553539,"z":-2.080628731,"mx":27.79371425,"my":2.572214314,"mz":-2.094428556,"height_m":2.585976581,"range_m":28.008672549,"speed_m_s":1.866296055,"normal_speed_m_s":0.038557634,"age_s":0.0},{"index_50":11800,"segment":3,"mid_s":118.2448006,"phase":"update","x":26.64204013,"y":2.323520239,"z":-2.245620345,"mx":26.61399994,"my":2.318600035,"mz":-2.277199984,"height_m":2.266436652,"range_m":26.837284872,"speed_m_s":2.389850743,"normal_speed_m_s":-0.608394206,"age_s":0.0},{"index_50":11850,"segment":3,"mid_s":118.7448132,"phase":"update","x":25.87988336,"y":2.051084713,"z":-2.472481487,"mx":25.92070003,"my":2.049374992,"mz":-2.480299997,"height_m":1.935299121,"range_m":26.078506014,"speed_m_s":1.711343767,"normal_speed_m_s":-0.659820174,"age_s":0.0},{"index_50":11900,"segment":3,"mid_s":119.2448162,"phase":"update","x":25.04922771,"y":1.814631267,"z":-2.592645127,"mx":25.04399989,"my":1.818269234,"mz":-2.581980751,"height_m":1.703058513,"range_m":25.248336663,"speed_m_s":1.741756835,"normal_speed_m_s":-0.473322216,"age_s":0.0},{"index_50":11950,"segment":3,"mid_s":119.7447955,"phase":"tail","x":24.22090318,"y":1.576594239,"z":-2.717478057,"mx":null,"my":null,"mz":null,"height_m":1.466407204,"range_m":24.423809843,"speed_m_s":1.741756835,"normal_speed_m_s":-0.473322216,"age_s":0.4999793},{"index_50":12000,"segment":3,"mid_s":120.2447914,"phase":"tail","x":23.39255114,"y":1.338549307,"z":-2.842315132,"mx":null,"my":null,"mz":null,"height_m":1.229748036,"range_m":23.602582875,"speed_m_s":1.741756835,"normal_speed_m_s":-0.473322216,"age_s":0.9999752},{"index_50":12050,"segment":3,"mid_s":120.744782,"phase":"tail","x":22.56420789,"y":1.100506899,"z":-2.967150884,"mx":null,"my":null,"mz":null,"height_m":0.993091378,"range_m":22.785051624,"speed_m_s":1.741756835,"normal_speed_m_s":-0.473322216,"age_s":1.4999658},{"index_50":12100,"segment":3,"mid_s":121.2447718,"phase":"tail","x":21.73586596,"y":0.862464871,"z":-3.091986436,"mx":null,"my":null,"mz":null,"height_m":0.756435098,"range_m":21.971620213,"speed_m_s":1.741756835,"normal_speed_m_s":-0.473322216,"age_s":1.9999556},{"index_50":12250,"segment":4,"mid_s":122.7447301,"phase":"update","x":7.09085651,"y":5.990050349,"z":-0.596474912,"mx":7.137792338,"my":5.999303204,"mz":-0.612879487,"height_m":1.646653301,"range_m":9.301437069,"speed_m_s":0.860744714,"normal_speed_m_s":-0.081290124,"age_s":0.0},{"index_50":12300,"segment":4,"mid_s":123.2447195,"phase":"update","x":5.556126492,"y":4.588779437,"z":-0.349774352,"mx":5.432031991,"my":4.472542454,"mz":-0.325625629,"height_m":1.639626779,"range_m":7.214553376,"speed_m_s":4.036791955,"normal_speed_m_s":-0.017060411,"age_s":0.0},{"index_50":12350,"segment":4,"mid_s":123.7447074,"phase":"update","x":4.865134078,"y":4.101152862,"z":-0.211983948,"mx":4.946649238,"my":4.19023367,"mz":-0.222142112,"height_m":1.66927719,"range_m":6.366625605,"speed_m_s":1.817668507,"normal_speed_m_s":0.055840971,"age_s":0.0},{"index_50":12400,"segment":4,"mid_s":124.2446987,"phase":"tail","x":4.138332112,"y":3.57439497,"z":-0.069730717,"mx":null,"my":null,"mz":null,"height_m":1.69719719,"range_m":5.468725121,"speed_m_s":1.817668507,"normal_speed_m_s":0.055840971,"age_s":0.4999913},{"index_50":12450,"segment":4,"mid_s":124.7446934,"phase":"tail","x":3.411525204,"y":3.047633495,"z":0.072523481,"mx":null,"my":null,"mz":null,"height_m":1.725117379,"range_m":4.575132107,"speed_m_s":1.817668507,"normal_speed_m_s":0.055840971,"age_s":0.999986},{"index_50":12500,"segment":4,"mid_s":125.2446937,"phase":"tail","x":2.684710155,"y":2.520866122,"z":0.214779272,"mx":null,"my":null,"mz":null,"height_m":1.753037882,"range_m":3.688978823,"speed_m_s":1.817668507,"normal_speed_m_s":0.055840971,"age_s":1.4999863},{"index_50":12550,"segment":4,"mid_s":125.7446887,"phase":"tail","x":1.957902811,"y":1.994104331,"z":0.357033555,"mx":null,"my":null,"mz":null,"height_m":1.780958088,"range_m":2.817322924,"speed_m_s":1.817668507,"normal_speed_m_s":0.055840971,"age_s":1.9999813},{"index_50":12700,"segment":5,"mid_s":127.2448583,"phase":"update","x":22.1725185,"y":-0.453979542,"z":-1.866488493,"mx":22.17891295,"my":-0.41247826,"mz":-1.863739133,"height_m":1.967155514,"range_m":22.255571288,"speed_m_s":2.247429875,"normal_speed_m_s":0.407109419,"age_s":0.0},{"index_50":12750,"segment":5,"mid_s":127.7448723,"phase":"update","x":22.40603863,"y":0.659621414,"z":-1.690468946,"mx":22.40970001,"my":0.661199999,"mz":-1.685899997,"height_m":2.219703479,"range_m":22.479398407,"speed_m_s":2.300080263,"normal_speed_m_s":0.500702819,"age_s":0.0},{"index_50":12800,"segment":5,"mid_s":128.2446784,"phase":"update","x":22.63928342,"y":2.033179927,"z":-1.533139111,"mx":22.63942882,"my":2.060142909,"mz":-1.534857137,"height_m":2.465171607,"range_m":22.782043146,"speed_m_s":2.782121701,"normal_speed_m_s":0.491562191,"age_s":0.0},{"index_50":12850,"segment":5,"mid_s":128.7450512,"phase":"update","x":23.11407053,"y":4.212923746,"z":-1.045544613,"mx":23.13895837,"my":4.297125012,"mz":-1.011583328,"height_m":3.103511471,"range_m":23.518123788,"speed_m_s":4.482746833,"normal_speed_m_s":1.240451431,"age_s":0.0},{"index_50":12900,"segment":5,"mid_s":129.2448542,"phase":"update","x":23.49453698,"y":5.710552282,"z":-0.992909183,"mx":23.48596553,"my":5.644103428,"mz":-1.03627587,"height_m":3.268868339,"range_m":24.198957496,"speed_m_s":3.153382136,"normal_speed_m_s":0.372161951,"age_s":0.0},{"index_50":12950,"segment":5,"mid_s":129.7448684,"phase":"update","x":23.74844798,"y":6.61008147,"z":-1.429985327,"mx":23.73497356,"my":6.545236826,"mz":-1.482526309,"height_m":2.906690008,"range_m":24.692647014,"speed_m_s":2.097597723,"normal_speed_m_s":-0.674695498,"age_s":0.0},{"index_50":13000,"segment":5,"mid_s":130.2446775,"phase":"update","x":23.92658437,"y":7.082919608,"z":-2.138108808,"mx":23.91815369,"my":7.035923087,"mz":-2.168519231,"height_m":2.247596604,"range_m":25.044374599,"speed_m_s":1.74341223,"normal_speed_m_s":-1.289431928,"age_s":0.0},{"index_50":13050,"segment":5,"mid_s":130.7446819,"phase":"update","x":24.26403164,"y":7.056592761,"z":-2.402134404,"mx":24.28009358,"my":7.002890594,"mz":-2.357625015,"height_m":2.026402407,"range_m":25.383242159,"speed_m_s":0.870786429,"normal_speed_m_s":-0.480738267,"age_s":0.0},{"index_50":13100,"segment":5,"mid_s":131.2446879,"phase":"update","x":24.70047005,"y":6.440497379,"z":-2.237448746,"mx":24.7114201,"my":6.377159977,"mz":-2.191159987,"height_m":2.216396215,"range_m":25.624195677,"speed_m_s":1.48765584,"normal_speed_m_s":0.341017239,"age_s":0.0},{"index_50":13150,"segment":5,"mid_s":131.7446906,"phase":"update","x":25.15068171,"y":5.539490828,"z":-2.058834095,"mx":25.1526001,"my":5.507200003,"mz":-2.055299985,"height_m":2.40931654,"range_m":25.835664244,"speed_m_s":2.019681746,"normal_speed_m_s":0.383809337,"age_s":0.0},{"index_50":13200,"segment":5,"mid_s":132.2447049,"phase":"update","x":25.45649229,"y":4.499178672,"z":-1.944670585,"mx":25.44166629,"my":4.483333349,"mz":-1.95116665,"height_m":2.514341698,"range_m":25.924068973,"speed_m_s":2.171642636,"normal_speed_m_s":0.217909699,"age_s":0.0},{"index_50":13250,"segment":5,"mid_s":132.7447418,"phase":"update","x":25.9312295,"y":2.488146501,"z":-1.882170797,"mx":25.94799995,"my":2.387200022,"mz":-1.887800026,"height_m":2.546153916,"range_m":26.118233158,"speed_m_s":4.044931874,"normal_speed_m_s":0.070600675,"age_s":0.0},{"index_50":13300,"segment":5,"mid_s":133.2447576,"phase":"update","x":26.35473035,"y":0.15014144,"z":-2.037637103,"mx":26.35020027,"my":0.1118,"mz":-2.060399985,"height_m":2.34111059,"range_m":26.433810154,"speed_m_s":4.728560403,"normal_speed_m_s":-0.388317386,"age_s":0.0},{"index_50":13350,"segment":5,"mid_s":133.7447431,"phase":"update","x":26.73520218,"y":-2.220642352,"z":-2.28825296,"mx":26.73055585,"my":-2.225777798,"mz":-2.299111101,"height_m":2.034974546,"range_m":26.924679936,"speed_m_s":4.82370746,"normal_speed_m_s":-0.602146647,"age_s":0.0},{"index_50":13400,"segment":5,"mid_s":134.2447398,"phase":"update","x":26.95754208,"y":-3.526112712,"z":-2.541067501,"mx":26.94099998,"my":-3.416321431,"mz":-2.541785717,"height_m":1.754167465,"range_m":27.30566919,"speed_m_s":2.791951661,"normal_speed_m_s":-0.563452997,"age_s":0.0},{"index_50":13450,"segment":5,"mid_s":134.7447441,"phase":"tail","x":27.18713825,"y":-4.879741032,"z":-2.793570983,"mx":null,"my":null,"mz":null,"height_m":1.472438544,"range_m":27.762499844,"speed_m_s":2.791951661,"normal_speed_m_s":-0.563452997,"age_s":0.5000043},{"index_50":13500,"segment":5,"mid_s":135.2447367,"phase":"tail","x":27.41672905,"y":-6.233337677,"z":-3.046068556,"mx":null,"my":null,"mz":null,"height_m":1.190716215,"range_m":28.280913423,"speed_m_s":2.791951661,"normal_speed_m_s":-0.563452997,"age_s":0.9999969},{"index_50":13550,"segment":5,"mid_s":135.744739,"phase":"tail","x":27.6463243,"y":-7.586960582,"z":-3.298571027,"mx":null,"my":null,"mz":null,"height_m":0.908988421,"range_m":28.857612323,"speed_m_s":2.791951661,"normal_speed_m_s":-0.563452997,"age_s":1.4999992},{"index_50":13600,"segment":5,"mid_s":136.2447478,"phase":"tail","x":27.87592254,"y":-8.940601084,"z":-3.551076781,"mx":null,"my":null,"mz":null,"height_m":0.627256965,"range_m":29.489176854,"speed_m_s":2.791951661,"normal_speed_m_s":-0.563452997,"age_s":2.000008},{"index_50":13900,"segment":6,"mid_s":139.2448029,"phase":"update","x":21.12290266,"y":1.961405434,"z":-2.08035953,"mx":21.11692426,"my":1.958772728,"mz":-2.079818169,"height_m":1.732084329,"range_m":21.315534801,"speed_m_s":2.517627416,"normal_speed_m_s":0.009702129,"age_s":0.0},{"index_50":13950,"segment":6,"mid_s":139.7448352,"phase":"update","x":19.87863754,"y":2.452005949,"z":-1.911725173,"mx":19.86526937,"my":2.443500005,"mz":-1.906538468,"height_m":1.767132813,"range_m":20.120319499,"speed_m_s":2.687439588,"normal_speed_m_s":0.067393788,"age_s":0.0},{"index_50":14000,"segment":6,"mid_s":140.2448566,"phase":"update","x":18.95574114,"y":2.737357081,"z":-1.784826014,"mx":18.98829975,"my":2.715799999,"mz":-1.788899994,"height_m":1.791463959,"range_m":19.235354165,"speed_m_s":1.98163336,"normal_speed_m_s":0.049508804,"age_s":0.0},{"index_50":14050,"segment":6,"mid_s":140.74487,"phase":"update","x":17.26777964,"y":2.850962086,"z":-1.573404777,"mx":17.19024992,"my":2.832249979,"mz":-1.564861112,"height_m":1.797434657,"range_m":17.572131376,"speed_m_s":3.342714898,"normal_speed_m_s":0.013641902,"age_s":0.0},{"index_50":14100,"segment":6,"mid_s":141.2448815,"phase":"update","x":15.84420798,"y":2.763452805,"z":-1.4617579,"mx":15.86799996,"my":2.741837185,"mz":-1.471674412,"height_m":1.728290816,"range_m":16.149685262,"speed_m_s":2.881531546,"normal_speed_m_s":-0.131407433,"age_s":0.0},{"index_50":14150,"segment":6,"mid_s":141.7448895,"phase":"update","x":14.73509089,"y":2.563156221,"z":-1.397354261,"mx":14.76864017,"my":2.550530293,"mz":-1.402681815,"height_m":1.646198642,"range_m":15.021493677,"speed_m_s":2.285016189,"normal_speed_m_s":-0.162698049,"age_s":0.0},{"index_50":14200,"segment":6,"mid_s":142.2448824,"phase":"update","x":13.67820786,"y":2.232194105,"z":-1.289243454,"mx":13.68511766,"my":2.218127438,"mz":-1.284970586,"height_m":1.608120401,"range_m":13.918987372,"speed_m_s":2.227310451,"normal_speed_m_s":-0.080076279,"age_s":0.0},{"index_50":14250,"segment":6,"mid_s":142.7448673,"phase":"tail","x":12.61831211,"y":1.907404857,"z":-1.183007828,"mx":null,"my":null,"mz":null,"height_m":1.56808347,"range_m":12.816376294,"speed_m_s":2.227310451,"normal_speed_m_s":-0.080076279,"age_s":0.4999849},{"index_50":14300,"segment":6,"mid_s":143.2448537,"phase":"tail","x":11.55841319,"y":1.582614636,"z":-1.076771884,"mx":null,"my":null,"mz":null,"height_m":1.52804642,"range_m":11.715844922,"speed_m_s":2.227310451,"normal_speed_m_s":-0.080076279,"age_s":0.9999713},{"index_50":14350,"segment":6,"mid_s":143.7448437,"phase":"tail","x":10.49850663,"y":1.257822075,"z":-0.970535175,"mx":null,"my":null,"mz":null,"height_m":1.488009081,"range_m":10.61803637,"speed_m_s":2.227310451,"normal_speed_m_s":-0.080076279,"age_s":1.4999613},{"index_50":14400,"segment":6,"mid_s":144.2448496,"phase":"tail","x":9.438566369,"y":0.933019186,"z":-0.864295088,"mx":null,"my":null,"mz":null,"height_m":1.447970469,"range_m":9.523868222,"speed_m_s":2.227310451,"normal_speed_m_s":-0.080076279,"age_s":1.9999672}]};
+const $=id=>document.getElementById(id);
+const colors=['#68caff','#ffd65a','#4addb3','#fa91be','#b1a1ff','#eb916d'];
+const mint='#77e6ce', orange='#ffab60', white='#f4fbff', grey='#9bb2c3';
+const rows=data.rows, ids=[...new Set(rows.map(r=>r.segment))];
+const num=(n,k=2)=>n==null?'—':Number(n).toFixed(k).replace('.',',');
+const xyz=r=>[r.x,r.y,r.z], raw=r=>[r.mx,r.my,r.mz], isObs=r=>r.phase==='update';
+const color=r=>isObs(r)?colors[r.segment-1]:orange;
+let active=0,mode='3D',frames=[],pos=0,az=-.38,alt=.68,zoom=1,playing=false,timer,initial=false;
+function chooseButton(node,text,action){
+ const b=document.createElement('button');b.innerHTML=text;b.onclick=action;node.append(b);return b
+}
+const segments=[0,...ids].map(n=>chooseButton($('segments'),n?'<i style="background:'+colors[n-1]+'"></i>№ '+n:'Все',()=>select(n)));
+const views=['3D','XY','XZ','YZ'].map(name=>chooseButton($('views'),name,()=>{mode=name;zoom=1;draw()}));
+function select(n,target){
+ pause();initial=false;active=n;frames=rows.filter(r=>(!n||r.segment===n)&&($('pred').checked||isObs(r)));
+ $('scrub').max=frames.length-1;
+ pos=target?frames.findIndex(r=>r.index_50===target.index_50):0;
+ if(pos<0) pos=Math.max(0,frames.findLastIndex(r=>r.index_50<=target.index_50));
+ zoom=1;draw()
+}
+function ctxFor(canvas){
+ const {width:w,height:h}=canvas.getBoundingClientRect(), d=window.devicePixelRatio||1;
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ const g=canvas.getContext('2d');g.scale(d,d);g.lineCap='round';g.lineJoin='round';
+ return {g,w,h}
+}
+function line(g,a,b,c,l=1,dash=[]){
+ g.beginPath();g.strokeStyle=c;g.lineWidth=l;g.setLineDash(dash);g.moveTo(...a);g.lineTo(...b);g.stroke();g.setLineDash([])
+}
+function dot(g,p,r,c,stroke=false){
+ g.beginPath();g.arc(...p,r,0,Math.PI*2);g.strokeStyle=g.fillStyle=c;g.lineWidth=1.6;
+ stroke?g.stroke():g.fill()
+}
+function text(g,s,x,y,c=grey,align='center',bold=false){
+ g.font=(bold?'600 ':'')+'12px system-ui';g.fillStyle=c;g.textAlign=align;g.fillText(s,x,y)
+}
+function project(){
+ const {g,w,h}=ctxFor($('scene')),r=frames[pos],full=mode==='3D';
+ const axes=['X','Y','Z'];
+ const dims=full?[0,1,2]:mode.split('').map(c=>axes.indexOf(c));
+ const rawPoints=frames.flatMap(f=>isObs(f)?[xyz(f),raw(f)]:[xyz(f)]);
+ const bounds=axes.map((_,i)=>{
+   const a=rawPoints.map(p=>p[i]),low=Math.min(...a),high=Math.max(...a);
+   return [Math.floor(low-.25),Math.ceil(high+.25)]
+ });
+ const center=bounds.map(v=>(v[0]+v[1])/2);
+ function rot(p){
+   const q=p.map((v,i)=>v-center[i]);if(!full)return [q[dims[0]],-q[dims[1]]];
+   const u=q[0]*Math.cos(az)-q[1]*Math.sin(az),v=q[0]*Math.sin(az)+q[1]*Math.cos(az);
+   return [u,-v*Math.sin(alt)-q[2]*Math.cos(alt)]
+ }
+ const corners=bounds[0].flatMap(x=>bounds[1].flatMap(y=>bounds[2].map(z=>rot([x,y,z]))));
+ const extent=[0,1].map(i=>2*Math.max(...corners.map(p=>Math.abs(p[i]))));
+ const scale=Math.min((w-85)/extent[0],(h-66)/extent[1])*zoom;
+ const toScreen=p=>{const [u,v]=rot(p);return [w/2+u*scale,h/2+v*scale]};
+ const origin=bounds.map(b=>b[0]),gridColor='#264153';
+ const set=(p,i,v)=>p.map((x,j)=>i===j?v:x);
+ for(const i of dims){
+   const [lo,hi]=bounds[i],target=Math.max(1,(hi-lo)/(w<510?4:7));
+   const step=[1,2,5,10,20].find(x=>x>=target)||25;
+   const other=i===dims[0]?dims[1]:dims[0];
+   const end=toScreen(set(origin,i,hi)),start=toScreen(origin);
+   for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step){
+     const p=set(origin,i,v),base=toScreen(p);
+     line(g,base,toScreen(set(p,other,bounds[other][1])),gridColor);
+     if((!full||i!==2)&&Math.hypot(base[0]-start[0],base[1]-start[1])>15&&Math.hypot(base[0]-end[0],base[1]-end[1])>18){
+       text(g,v,base[0]+(i===dims[0]?0:-10),base[1]+(i===dims[0]?16:4),grey,i===dims[0]?'center':'right')
+     }
+   }
+   line(g,start,end,'#547387',1.2);
+   const offset=full&&i===1?-26:i===dims[0]?18:0;
+   text(g,axes[i]+', м',end[0]+offset,end[1]+(i===dims[0]?4:-9),white,'center',true)
+ }
+ for(let i=1;i<frames.length;i++){
+    const a=frames[i-1],b=frames[i];
+    if(a.segment!==b.segment||b.index_50-a.index_50!==50)continue;
+    const obs=isObs(a)&&isObs(b);
+    g.globalAlpha=i<=pos ? .96 : .44;
+    line(g,toScreen(xyz(a)),toScreen(xyz(b)),obs?color(b):orange,obs?2.7:1.9,obs?[]:[5,5])
+ }
+ frames.forEach((f,i)=>{
+    const p=toScreen(xyz(f));g.globalAlpha=i<=pos?1:.56;
+    dot(g,p,2.7,color(f),!isObs(f));
+    if($('measured').checked&&isObs(f)){
+       const [x,y]=toScreen(raw(f));
+       for(const sign of [-1,1])line(g,[x-3,y-sign*3],[x+3,y+sign*3],'#deedf6aa')
+    }
+ });
+ g.globalAlpha=1;
+ const pt=toScreen(xyz(r));dot(g,pt,12,color(r),true);dot(g,pt,7,'#102232');dot(g,pt,5,white);
+ if(!full)text(g,mode+' · м',10,20,grey,'left');
+ $('hint').textContent=full?'Вращайте мышью или пальцем':'Одинаковый масштаб по обеим осям';
+}
+function charts(){
+ const {g,w,h}=ctxFor($('chart')), left=w<470?66:92,right=w-17;
+ const dx=(right-left)/Math.max(1,frames.length-1),x=i=>left+dx*i;
+ const bands=[['height_m','Высота','м',4],['speed_m_s','Скорость','м/с',5]];
+ for(let j=0;j<2;j++){
+    const [key,title,unit,max]=bands[j],top=11+j*(h-22)/2,base=top+(h-22)/2-12;
+    const y=f=>base-(base-top)*f[key]/max;
+    text(g,title,1,top+15,white,'left',true);text(g,unit,1,top+31,grey,'left');
+    for(const a of [base,top]){line(g,[left,a],[right,a],'#2a4254');text(g,a===base?'0':max,left-7,a+4,grey,'right')}
+    frames.forEach((r,i)=>{
+      const prev=frames[i-1],pt=[x(i),y(r)];
+      if(prev&&prev.segment===r.segment&&r.index_50-prev.index_50===50){
+        const measured=isObs(prev)&&isObs(r);
+        line(g,[x(i-1),y(prev)],pt,measured?color(r):orange,1.9,measured?[]:[4,3])
+      }
+      if(!prev||prev.segment!==r.segment){
+        if(i>0)line(g,[x(i)-dx/2,top],[x(i)-dx/2,base],'#546575',1,[2,4]);
+        if(j===1&&(!active&&dx*6>26))text(g,'№'+r.segment,x(i)+3,h-6,colors[r.segment-1],'left',true)
+      }
+      dot(g,pt,i===pos?4:dx>8?2:1.4,i===pos?white:color(r))
+    })
+ }
+ line(g,[x(pos),6],[x(pos),h-21],white,1,[3,3]);
+ if(active){text(g,num(frames[0].mid_s)+' с',left,h-6,grey,'left');text(g,num(frames.at(-1).mid_s)+' с',right,h-6,grey,'right')}
+ $('chart').onpointerdown=e=>go(Math.round((e.clientX-$('chart').getBoundingClientRect().left-left)/dx))
+}
+function draw(){
+ const r=frames[pos];if(!r)return;
+ segments.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+ views.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===mode)));
+ $('scrub').value=pos;$('counter').textContent=(pos+1)+' / '+frames.length;
+ $('seg').style.color=colors[r.segment-1];$('seg').textContent='УЧАСТОК № '+r.segment;
+ $('clock').textContent=num(r.mid_s,3)+' с';
+ $('state').textContent=isObs(r)?'Коррекция по измерению':r.phase==='gap'?'Прогноз при пропуске':'Прогноз после наблюдений';
+ $('state').style.color=isObs(r)?mint:orange;
+ $('metrics').innerHTML=[['Скорость',r.speed_m_s,'м/с'],['Высота',r.height_m,'м'],['Дальность',r.range_m,'м'],['По нормали',r.normal_speed_m_s,'м/с']].map(([k,v,u])=>'<div><span class="hint">'+k+'</span><b>'+num(v)+' <em>'+u+'</em></b></div>').join('');
+ $('values').tBodies[0].innerHTML=['x','y','z'].map(k=>'<tr><td>'+k.toUpperCase()+'</td><td>'+num(r[k])+'</td><td>'+num(r['m'+k])+'</td></tr>').join('');
+ $('desc').textContent=isObs(r)?'Цветная линия показывает положение после коррекции.'+($('measured').checked?' Крестики отмечают принятые центры.':''):'Нового измерения нет. С последнего обновления прошло '+num(r.age_s)+' с.';
+ project();charts()
+}
+function pause(){playing=false;clearTimeout(timer);$('play').textContent='▶ Пуск'}
+function go(i){pause();initial=false;pos=Math.min(frames.length-1,Math.max(0,i));draw()}
+function play(){
+ if(playing)return pause();
+ if(initial||pos===frames.length-1)pos=0;
+ initial=false;
+ playing=true;$('play').textContent='Ⅱ Пауза';draw();
+ function tick(){
+    if(pos===frames.length-1)return pause();
+    const diff=frames[pos+1].mid_s-frames[pos].mid_s;
+    timer=setTimeout(()=>{pos++;draw();tick()},Math.min(diff,.51)*1000/+($('rate').value))
+ }tick()
+}
+$('play').onclick=play;$('scrub').oninput=e=>go(+e.target.value);
+$('prev').onclick=()=>go(pos-1);$('next').onclick=()=>go(pos+1);
+$('pred').onchange=()=>select(active,frames[pos]);$('measured').onchange=draw;
+$('reset').onclick=()=>{az=-.38;alt=.68;zoom=1;draw()};
+$('plus').onclick=()=>{zoom=Math.min(zoom*1.25,4);draw()};
+$('minus').onclick=()=>{zoom=Math.max(zoom/1.25,.5);draw()};
+for(const [id,key] of [['toHeight','height_m'],['toSpeed','speed_m_s']]){
+ const peak=rows.filter(isObs).reduce((a,b)=>a[key]>b[key]?a:b);
+ $(id).onclick=()=>select(peak.segment,peak)
+}
+let drag=null;
+$('scene').onpointerdown=e=>{if(mode==='3D'){drag=[e.clientX,e.clientY,az,alt];$('scene').setPointerCapture(e.pointerId)}};
+$('scene').onpointermove=e=>{if(drag){az=drag[2]+(e.clientX-drag[0])*.009;alt=Math.max(.08,Math.min(1.48,drag[3]+(e.clientY-drag[1])*.009));project()}};
+$('scene').onlostpointercapture=()=>drag=null;
+window.addEventListener('resize',draw);
+select(0,rows.filter(isObs).at(-1));initial=true;
+</script></body></html>
